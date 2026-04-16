@@ -13,30 +13,33 @@ for i in $(seq 1 20); do
     sleep 0.3
 done
 
-echo "==> Starting Chrome (remote debugging on internal :9221)..."
-# Chrome завжди бінdiться на 127.0.0.1 — socat пробросить на 0.0.0.0:9222
-google-chrome \
-    --no-sandbox \
-    --disable-dev-shm-usage \
-    --use-gl=swiftshader \
-    --use-angle=swiftshader \
-    --remote-debugging-port=9221 \
-    --remote-allow-origins=* \
-    --window-size="${SCREEN_WIDTH},${SCREEN_HEIGHT}" \
-    --start-maximized \
-    --user-data-dir=/tmp/chrome-profile \
-    --disable-blink-features=AutomationControlled \
-    --disable-features=IsolateOrigins,site-per-process,MediaSessionService \
-    --flag-switches-begin --disable-site-isolation-trials --flag-switches-end \
-    --log-level=3 \
-    "$@" 2>/dev/null &
-CHROME_PID=$!
+start_chrome() {
+    rm -rf /tmp/chrome-profile
+    google-chrome \
+        --no-sandbox \
+        --disable-dev-shm-usage \
+        --use-gl=swiftshader \
+        --use-angle=swiftshader \
+        --remote-debugging-port=9221 \
+        --remote-allow-origins=* \
+        --window-size="${SCREEN_WIDTH},${SCREEN_HEIGHT}" \
+        --start-maximized \
+        --user-data-dir=/tmp/chrome-profile \
+        --disable-blink-features=AutomationControlled \
+        --disable-features=IsolateOrigins,site-per-process,MediaSessionService \
+        --flag-switches-begin --disable-site-isolation-trials --flag-switches-end \
+        --log-level=3 \
+        "$@" 2>/dev/null &
+    CHROME_PID=$!
+    for i in $(seq 1 30); do
+        curl -sf http://127.0.0.1:9221/json/version >/dev/null 2>&1 && break
+        sleep 0.5
+    done
+    echo "    Chrome PID=$CHROME_PID ready."
+}
 
-echo "==> Waiting for Chrome DevTools to be ready..."
-for i in $(seq 1 30); do
-    curl -sf http://127.0.0.1:9221/json/version >/dev/null 2>&1 && break
-    sleep 0.5
-done
+echo "==> Starting Chrome (remote debugging on internal :9221)..."
+start_chrome
 
 echo "==> Starting CDP proxy (0.0.0.0:9222 -> 127.0.0.1:9221)..."
 python3 /app/cdp_proxy.py &
@@ -67,6 +70,15 @@ echo " Chrome DevTools (Python): localhost:9222"
 echo "============================================"
 echo ""
 
-# Keep container alive; kill all children on exit
-trap "kill $XVFB_PID $CHROME_PID $VNC_PID $NOVNC_PID $SOCAT_PID 2>/dev/null; exit 0" SIGTERM SIGINT
-wait $CHROME_PID
+RUNNING=1
+trap "RUNNING=0; kill $XVFB_PID $CHROME_PID $VNC_PID $NOVNC_PID $SOCAT_PID 2>/dev/null; exit 0" SIGTERM SIGINT
+
+# Watchdog: якщо Chrome впав — перезапустити без зупинки контейнера
+while [ "$RUNNING" = "1" ]; do
+    if ! kill -0 "$CHROME_PID" 2>/dev/null; then
+        echo "==> Chrome crashed (PID=$CHROME_PID), restarting..."
+        sleep 1
+        start_chrome
+    fi
+    sleep 3
+done

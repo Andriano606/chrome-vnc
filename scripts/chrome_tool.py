@@ -257,6 +257,42 @@ class Tools:
         finally:
             ws.close()
 
+    def click_by_text(self, text: str, tag: str = "*") -> str:
+        """
+        Клікнути на елемент за його видимим текстом.
+        Використовуй коли не знаєш CSS-селектор, але знаєш текст кнопки або посилання.
+        Наприклад: text='Увійти', text='Submit', text='Далі'
+        :param text: видимий текст елемента (точний або частковий)
+        :param tag: HTML-тег для звуження пошуку: 'button', 'a', '*' (будь-який, за замовчуванням)
+        :return: результат — знайдено та натиснуто чи ні
+        """
+        ws = self._ws_connect()
+        try:
+            safe_text = text.replace("\\", "\\\\").replace("'", "\\'")
+            safe_tag = tag.replace("'", "\\'")
+            expr = f"""(() => {{
+              const INTERACTIVE = ['a', 'button', 'input', 'label', 'summary'];
+              const tag = '{safe_tag}';
+              const selectors = tag === '*'
+                ? [...INTERACTIVE, '*']
+                : [tag];
+              let el = null;
+              for (const sel of selectors) {{
+                const candidates = Array.from(document.querySelectorAll(sel));
+                el = candidates.find(e => e.innerText.trim() === '{safe_text}')
+                  || candidates.find(e => e.innerText.trim().includes('{safe_text}'));
+                if (el) break;
+              }}
+              if (!el) return 'не знайдено елемент з текстом: {safe_text}';
+              el.scrollIntoView({{behavior: 'instant', block: 'center'}});
+              el.click();
+              const label = (el.innerText || '').trim().slice(0, 60);
+              return 'натиснуто: <' + el.tagName.toLowerCase() + '> "' + label + '"';
+            }})()"""
+            return self._js(ws, 1, expr) or "Невідомий результат"
+        finally:
+            ws.close()
+
     def type_text(self, selector: str, text: str) -> str:
         """
         Ввести текст у поле введення (input, textarea, search) за CSS-селектором.
