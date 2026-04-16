@@ -16,7 +16,8 @@ echo "==> Starting Chrome (remote debugging on internal :9221)..."
 google-chrome \
     --no-sandbox \
     --disable-dev-shm-usage \
-    --disable-gpu \
+    --use-gl=swiftshader \
+    --use-angle=swiftshader \
     --remote-debugging-port=9221 \
     --window-size="${SCREEN_WIDTH},${SCREEN_HEIGHT}" \
     --start-maximized \
