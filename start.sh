@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+
 echo "==> Starting Xvfb (virtual display :1)..."
 Xvfb :1 -screen 0 "${SCREEN_WIDTH}x${SCREEN_HEIGHT}x${SCREEN_DEPTH}" &
 XVFB_PID=$!
