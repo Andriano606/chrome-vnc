@@ -34,6 +34,7 @@ RUN pip3 install --no-cache-dir \
 WORKDIR /app
 COPY start.sh /start.sh
 COPY example.py /app/example.py
+COPY cdp_proxy.py /app/cdp_proxy.py
 RUN chmod +x /start.sh
 
 EXPOSE 5900 6080 9222

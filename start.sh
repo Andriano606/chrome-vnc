@@ -21,6 +21,7 @@ google-chrome \
     --use-gl=swiftshader \
     --use-angle=swiftshader \
     --remote-debugging-port=9221 \
+    --remote-allow-origins=* \
     --window-size="${SCREEN_WIDTH},${SCREEN_HEIGHT}" \
     --start-maximized \
     --user-data-dir=/tmp/chrome-profile \
@@ -37,8 +38,8 @@ for i in $(seq 1 30); do
     sleep 0.5
 done
 
-echo "==> Starting socat bridge (0.0.0.0:9222 -> 127.0.0.1:9221)..."
-socat TCP-LISTEN:9222,fork,reuseaddr TCP:127.0.0.1:9221 &
+echo "==> Starting CDP proxy (0.0.0.0:9222 -> 127.0.0.1:9221)..."
+python3 /app/cdp_proxy.py &
 SOCAT_PID=$!
 
 echo "==> Starting x11vnc..."
